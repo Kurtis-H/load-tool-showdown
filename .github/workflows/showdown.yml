@@ -77,9 +77,15 @@ jobs:
           echo "$(cut -d' ' -f1 apache-jmeter-5.6.3.tgz.sha512)  apache-jmeter-5.6.3.tgz" | sha512sum -c -
           tar xzf apache-jmeter-5.6.3.tgz
           echo "$PWD/apache-jmeter-5.6.3/bin" >> "$GITHUB_PATH"
-      - name: Fetch Gatling's dependencies
+      - name: Fetch Gatling's dependencies (retried, Maven Central rate-limits shared runners)
         working-directory: gatling
-        run: mvn -B -q test-compile
+        run: |
+          for attempt in 1 2 3 4; do
+            mvn -B -q test-compile gatling:help && exit 0
+            echo "Attempt $attempt failed; retrying in $((attempt * 20)) s"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Run every tool, steady and with a 3 s stall
         run: |
           mkdir -p results
@@ -89,7 +95,7 @@ jobs:
             stall; RAW_CSV=results/locust-$run.csv locust -f locust/locustfile.py --headless -u 20 -r 20 \
               -t ${SECONDS_PER_RUN}s --host http://127.0.0.1:8000 --only-summary; wait
             stall; jmeter -n -t jmeter/browse.jmx -Jseconds=$SECONDS_PER_RUN -l results/jmeter-$run.csv -j results/jmeter-$run.log; wait
-            stall; (cd gatling && mvn -B -q gatling:test -Dbase.url=http://127.0.0.1:8000 -Dseconds=$SECONDS_PER_RUN); wait
+            stall; (cd gatling && mvn -B -q -o gatling:test -Dbase.url=http://127.0.0.1:8000 -Dseconds=$SECONDS_PER_RUN); wait
             cp "$(ls -td gatling/target/gatling/*/ | head -1)js/stats.json" results/gatling-$run.json
           done
       - name: Compare
