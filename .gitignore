@@ -1,0 +1,5 @@
+results/
+gatling/target/
+apache-jmeter-*
+stack/
+__pycache__/

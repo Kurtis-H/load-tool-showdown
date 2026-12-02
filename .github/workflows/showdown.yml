@@ -1,0 +1,110 @@
+name: Showdown
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: showdown-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.6
+      - run: ruff check . && ruff format --check .
+      - run: bash -n scripts/stall.sh && python -c "import xml.dom.minidom as m; m.parse('jmeter/browse.jmx')"
+
+  showdown:
+    name: Same scenario, four tools, with and without a stall
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: booking
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/booking
+      SECONDS_PER_RUN: "60"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/api-performance-lab
+          path: stack/api
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: gatling/pom.xml
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+      - name: Start the booking API
+        working-directory: stack/api
+        run: |
+          pip install .
+          python -m app.seed --events 30 --seats 40 --users 60
+          RATE_LIMIT_PER_MINUTE=0 nohup uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
+          echo "API_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && exit 0; sleep 1; done
+          cat ../api.log; exit 1
+      - name: Install Locust
+        run: pip install -r locust/requirements.txt
+      - name: Install JMeter (checked against Apache's published SHA-512)
+        run: |
+          curl -fsSLO https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz
+          curl -fsSLO https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz.sha512
+          echo "$(cut -d' ' -f1 apache-jmeter-5.6.3.tgz.sha512)  apache-jmeter-5.6.3.tgz" | sha512sum -c -
+          tar xzf apache-jmeter-5.6.3.tgz
+          echo "$PWD/apache-jmeter-5.6.3/bin" >> "$GITHUB_PATH"
+      - name: Fetch Gatling's dependencies
+        working-directory: gatling
+        run: mvn -B -q dependency:go-offline test-compile
+      - name: Run every tool, steady and with a 3 s stall
+        run: |
+          mkdir -p results
+          for run in steady stall; do
+            stall() { if [ "$run" = stall ]; then STALL_AT=20 scripts/stall.sh & fi; }
+            stall; k6 run -q -e SECONDS=$SECONDS_PER_RUN k6/browse.js --out csv=results/k6-$run.csv; wait
+            stall; RAW_CSV=results/locust-$run.csv locust -f locust/locustfile.py --headless -u 20 -r 20 \
+              -t ${SECONDS_PER_RUN}s --host http://127.0.0.1:8000 --only-summary; wait
+            stall; jmeter -n -t jmeter/browse.jmx -Jseconds=$SECONDS_PER_RUN -l results/jmeter-$run.csv -j results/jmeter-$run.log; wait
+            stall; (cd gatling && mvn -B -q gatling:test -Dbase.url=http://127.0.0.1:8000 -Dseconds=$SECONDS_PER_RUN); wait
+            cp "$(ls -td gatling/target/gatling/*/ | head -1)js/stats.json" results/gatling-$run.json
+          done
+      - name: Compare
+        run: |
+          python scripts/compare.py results | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Capacity (k6, rising arrival rate)
+        run: |
+          k6 run -q k6/capacity.js --out csv=results/capacity.csv
+          { echo; echo "## Capacity"; python scripts/capacity.py results/capacity.csv; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results
+          path: |
+            results
+            gatling/target/gatling
+            stack/api.log
+          retention-days: 30
