@@ -49,7 +49,18 @@ Measured locally, 60 s at 20 journeys a second:
 
 During the freeze about 60 journeys should have started. k6 started them: they queued, and each one's wait shows in its numbers, pushing p99 to 581 ms. Locust's 20 users each had one request stuck, and sent nothing else until it came back. The other visitors who would have arrived never existed, and p99 barely moved. Both tools saw the same outage; only one of them reports it.
 
-Closed-model tools aren't wrong; they answer a different question ("how fast is it for these 20 users?"). For "what do visitors experience?", an open model, or a closed one corrected for coordinated omission, gives the honest answer. CI runs all four tools both ways; see the latest run's summary for Gatling and JMeter.
+All four tools in CI (a GitHub runner, one run, 60 s at 20 journeys a second):
+
+| Tool | Model | Steady p99 | Stall p99 | Stall: over 1 s |
+|---|---|---:|---:|---:|
+| Gatling | open | 7 ms | **1,269 ms** | **45** |
+| k6 | open | 4.1 ms | **567 ms** | **31** |
+| JMeter | closed | 41 ms | 79 ms | 20 |
+| Locust | closed | 55 ms | 47 ms | 20 |
+
+The same split shows up with all four tools. The open-model tools report the outage in their p99. The closed-model tools' p99 barely moves (Locust's was even lower than its steady run's), and they count only the 20 requests that were stuck when the freeze began, one per user. Every tool's max is about 3 seconds, so all four saw the freeze; the difference is how many visitors' waits they recorded.
+
+Closed-model tools aren't wrong; they answer a different question ("how fast is it for these 20 users?"). For "what do visitors experience?", an open model, or a closed one corrected for coordinated omission, gives the honest answer.
 
 ## Finding 3: capacity
 
@@ -65,7 +76,9 @@ Closed-model tools aren't wrong; they answer a different question ("how fast is 
 | 130 | 262 | 2,523 ms | 2,619 ms | no |
 | 200 | 252 | 2,957 ms | 3,040 ms | no |
 
-**Capacity: 80 journeys a second.** Past that, throughput stops rising (about 270 requests a second) and every extra visitor only adds waiting. That plateau, not the latency, is the sign of the limit. The numbers are this machine's; CI measures its own runner on every run.
+**Capacity: 80 journeys a second.** Past that, throughput stops rising (about 270 requests a second) and every extra visitor only adds waiting. That plateau, not the latency, is the sign of the limit.
+
+CI measures its own runner on every run. On the GitHub runner, the limit was **130 journeys a second**. At 160, requests per second rose only from 391 to 422 while p95 jumped from 9 ms to 551 ms; at 200, throughput fell to 378. Capacity is a property of the machine, not just the code, so a capacity number means little without the hardware it was measured on.
 
 ## Run it
 
