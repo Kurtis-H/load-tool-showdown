@@ -79,7 +79,7 @@ jobs:
           echo "$PWD/apache-jmeter-5.6.3/bin" >> "$GITHUB_PATH"
       - name: Fetch Gatling's dependencies
         working-directory: gatling
-        run: mvn -B -q dependency:go-offline test-compile
+        run: mvn -B -q test-compile
       - name: Run every tool, steady and with a 3 s stall
         run: |
           mkdir -p results
