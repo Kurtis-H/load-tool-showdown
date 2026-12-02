@@ -19,7 +19,7 @@ A visitor lists events, opens one, and reads its available seats: three requests
 | Locust | closed | 20 users, each waiting 0.5 to 1.5 s between journeys |
 | JMeter | closed | 20 threads, with a Precise Throughput Timer spreading 20 journeys a second across them |
 
-Every tool's percentiles are computed the same way by [`scripts/compare.py`](scripts/compare.py), from each request's duration in its raw output. Gatling is the exception: its raw log is binary, so its own summary is used, and its "over 1 s" column counts responses of 1.2 s and up.
+Every tool's percentiles are computed the same way by [`scripts/compare.py`](scripts/compare.py), from each request's duration in its raw output. Gatling's own log is binary, so its simulation records each response time and writes a plain CSV, as the Locust file does.
 
 ## Finding 1: the arrival pattern changed the result 15 times over
 

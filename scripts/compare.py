@@ -39,26 +39,17 @@ def jmeter(path: Path) -> list[float]:
         return [float(r["elapsed"]) for r in csv.DictReader(f)]
 
 
-def gatling(path: Path) -> dict:
-    """Gatling's own summary (js/stats.json): its raw log is binary since 3.11."""
-    stats = json.loads(path.read_text())["stats"]
-    return {
-        "requests": stats["numberOfRequests"]["total"],
-        "p50": stats["percentiles1"]["total"],
-        "p95": stats["percentiles3"]["total"],
-        "p99": stats["percentiles4"]["total"],
-        "max": stats["maxResponseTime"]["total"],
-        "over_1s": stats["group3"]["count"] + stats["group4"]["count"],  # 1,200 ms and up, and failed
-    }
+def gatling(path: Path) -> list[float]:
+    """Written by the simulation itself: Gatling's own log is binary."""
+    with path.open() as f:
+        return [float(r["ms"]) for r in csv.DictReader(f)]
 
 
-READERS = {"k6": k6, "locust": locust, "jmeter": jmeter}
+READERS = {"k6": k6, "locust": locust, "jmeter": jmeter, "gatling": gatling}
 
 
 def main(folder: str) -> int:
     rows = []
-    for path in sorted(Path(folder).glob("gatling-*.json")):
-        rows.append({"tool": "gatling", "run": path.stem.split("-", 1)[1], **gatling(path)})
     for path in sorted(Path(folder).glob("*-*.csv")):
         tool, run = path.stem.split("-", 1)
         if tool not in READERS:
