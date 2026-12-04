@@ -84,7 +84,7 @@ CI measures its own runner on every run. On the GitHub runner, the limit was **1
 
 ```bash
 # api-performance-lab, Postgres running:
-python -m app.seed --events 30 --seats 40 --users 60
+python -m app.seed --events 30 --seats 40 --users 60 --demo-keys
 RATE_LIMIT_PER_MINUTE=0 uvicorn app.main:app --port 8000 &
 export API_PID=$!
 
