@@ -10,7 +10,7 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <gatling.version>3.13.5</gatling.version>
+    <gatling.version>3.16.1</gatling.version>
     <gatling-maven-plugin.version>4.16.2</gatling-maven-plugin.version>
   </properties>
 
