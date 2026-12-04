@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: "/gatling"
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: "/locust"
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    # init and analyze must be the same version: one PR for both.
+    groups:
+      codeql:
+        patterns: ["github/codeql-action*"]
