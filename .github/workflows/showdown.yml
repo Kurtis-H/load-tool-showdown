@@ -98,9 +98,11 @@ jobs:
             stall; (cd gatling && mvn -B -q -o gatling:test -Dbase.url=http://127.0.0.1:8000 -Dseconds=$SECONDS_PER_RUN -Draw.csv=$GITHUB_WORKSPACE/results/gatling-$run.csv); wait
           done
       - name: Compare
+        shell: bash # with pipefail, so tee doesn't hide the exit code
         run: |
           python scripts/compare.py results | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Capacity (k6, rising arrival rate)
+        shell: bash # with pipefail, so tee doesn't hide the exit code
         run: |
           k6 run -q k6/capacity.js --out csv=results/capacity.csv
           { echo; echo "## Capacity"; python scripts/capacity.py results/capacity.csv; } | tee -a "$GITHUB_STEP_SUMMARY"
