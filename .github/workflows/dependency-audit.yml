@@ -35,4 +35,4 @@ jobs:
       - name: Install OSV-Scanner
         run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
       - name: Maven packages in gatling/pom.xml
-        run: osv-scanner scan source --lockfile=gatling/pom.xml
+        run: osv-scanner scan source --config=gatling/osv-scanner.toml --lockfile=gatling/pom.xml

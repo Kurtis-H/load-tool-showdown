@@ -1,0 +1,8 @@
+# Accepted, with a date to look again.
+[[IgnoredVulns]]
+id = "GHSA-p75g-cxfj-7wrx"
+ignoreUntil = 2027-03-07T00:00:00Z
+reason = """Pebble 3.2.3 (CVE-2025-1686): its include tag can read local files when \
+an attacker writes the template text. No fixed release exists. Gatling only renders \
+its own bundled report templates, never text from a request, so it can't be reached \
+here. Re-check on the date above, or when Gatling ships a fixed Pebble."""
