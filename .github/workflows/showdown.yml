@@ -91,7 +91,7 @@ jobs:
           mkdir -p results
           for run in steady stall; do
             stall() { if [ "$run" = stall ]; then STALL_AT=20 scripts/stall.sh & fi; }
-            stall; k6 run -q -e SECONDS=$SECONDS_PER_RUN k6/browse.js --out csv=results/k6-$run.csv; wait
+            stall; k6 run -q -e SECONDS=$SECONDS_PER_RUN k6/browse.js --out csv=results/k6-$run.csv --summary-export results/k6-$run.json; wait
             stall; RAW_CSV=results/locust-$run.csv locust -f locust/locustfile.py --headless -u 20 -r 20 \
               -t ${SECONDS_PER_RUN}s --host http://127.0.0.1:8000 --only-summary; wait
             stall; jmeter -n -t jmeter/browse.jmx -Jseconds=$SECONDS_PER_RUN -l results/jmeter-$run.csv -j results/jmeter-$run.log; wait
@@ -115,3 +115,10 @@ jobs:
             gatling/target/gatling
             stack/api.log
           retention-days: 30
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            k6 Steady load (k6): results/k6-steady.json
+            k6 With a 3 s stall (k6): results/k6-stall.json
